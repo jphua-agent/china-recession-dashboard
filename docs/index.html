@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>China Macroeconomic &amp; Recession Forecasting Dashboard (1976–2026)</title>
+  <meta
+    name="description"
+    content="Interactive 50-year China macroeconomic monitor and 12-month growth-recession forecasting dashboard powered by FRED, World Bank, BIS, OECD, and China-native indicators. Automatically updated every Friday."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="container">
+      <div class="masthead-top">
+        <div>
+          <div class="brand-kicker">50-Year Macroeconomic &amp; Growth-Recession Intelligence</div>
+          <h1>China Macro &amp; Recession Monitor</h1>
+          <p class="masthead-subtitle">
+            Tracking credit impulse, property deleveraging, business activity, deflation, external trade, and market signals from 1976 to present.
+          </p>
+        </div>
+        <div class="meta-strip" id="meta-strip">
+          <div class="meta-item">
+            <span class="meta-label">Data Through</span>
+            <span class="meta-value" id="meta-as-of">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Last Updated</span>
+            <span class="meta-value" id="meta-updated">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Next Friday Run</span>
+            <span class="meta-value" id="meta-next-run">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Pipeline Feed</span>
+            <span class="meta-value" id="meta-sources">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="subnav" aria-label="Dashboard sections">
+    <div class="container subnav-inner">
+      <div class="nav-links">
+        <a class="nav-link active" href="#overview">Overview &amp; Forecast</a>
+        <a class="nav-link" href="#timeline-section">Risk Timeline</a>
+        <a class="nav-link" href="#pillars-section">6-Pillar Explorer</a>
+        <a class="nav-link" href="#structural-50y">50-Year History</a>
+        <a class="nav-link" href="#simulator-section">Scenario Lab</a>
+        <a class="nav-link" href="#methodology-section">Methodology &amp; Audit</a>
+      </div>
+      <div class="schedule-tag">Auto-updates Fridays 14:00 UTC</div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div id="loading-state" class="loading-banner">Loading 50-year macroeconomic dataset…</div>
+
+    <div id="dashboard-content" hidden>
+      <!-- SECTION 1: OVERVIEW & FORECAST -->
+      <section class="section" id="overview">
+        <div class="hero-grid">
+          <article class="card gauge-panel">
+            <div>
+              <div class="panel-eyebrow">12-Month Growth-Recession Probability</div>
+              <div class="gauge-wrap">
+                <svg class="gauge-svg" viewBox="0 0 280 165" role="img" aria-label="12-month growth recession probability gauge">
+                  <path
+                    d="M 25 145 A 115 115 0 0 1 255 145"
+                    fill="none"
+                    stroke="#EAE4D9"
+                    stroke-width="18"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    id="gauge-arc"
+                    d="M 25 145 A 115 115 0 0 1 255 145"
+                    fill="none"
+                    stroke="#1E3A5F"
+                    stroke-width="18"
+                    stroke-linecap="round"
+                    stroke-dasharray="361.3"
+                    stroke-dashoffset="361.3"
+                  />
+                  <text x="20" y="162" font-family="IBM Plex Mono, monospace" font-size="10" fill="#6C7482">0%</text>
+                  <text x="131" y="20" font-family="IBM Plex Mono, monospace" font-size="10" fill="#6C7482">50%</text>
+                  <text x="234" y="162" font-family="IBM Plex Mono, monospace" font-size="10" fill="#6C7482">100%</text>
+                </svg>
+                <div class="gauge-readout">
+                  <div class="gauge-number" id="headline-prob">—</div>
+                  <div class="gauge-unit">12M FORWARD PROBABILITY</div>
+                </div>
+              </div>
+
+              <div class="regime-row">
+                <span class="regime-badge" id="regime-badge">—</span>
+                <span class="delta-chip" id="headline-prob-delta">—</span>
+              </div>
+              <p class="regime-summary" id="regime-summary"></p>
+            </div>
+
+            <div class="model-foot">
+              <span>Model ROC-AUC: <strong id="model-auc">—</strong></span>
+              <span>Brier Score: <strong id="model-brier">—</strong></span>
+              <span>Sample: <strong id="model-sample">—</strong></span>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="scorecard-header">
+              <div>
+                <div class="panel-eyebrow">Composite Macro Stress Index</div>
+                <div class="composite-readout">
+                  <span class="composite-value" id="headline-composite">—</span>
+                  <span class="composite-scale">/ 100 (50 = neutral)</span>
+                  <span class="delta-chip" id="headline-composite-delta"></span>
+                </div>
+              </div>
+              <div class="meta-label">Click any pillar to inspect</div>
+            </div>
+            <div class="pillar-rows" id="pillar-scorecard"></div>
+          </article>
+        </div>
+
+        <div class="kpi-strip" id="kpi-strip"></div>
+      </section>
+
+      <!-- SECTION 2: INTERACTIVE RISK TIMELINE -->
+      <section class="section" id="timeline-section">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Recession Probability &amp; Macro Stress Timeline</h2>
+            <p class="section-subtitle">
+              Monthly composite stress index and 12-month recession forecast plotted against historical China downturn episodes.
+            </p>
+          </div>
+          <div class="btn-group" id="timeline-range-btns" role="group" aria-label="Timeline range">
+            <button class="btn-seg" data-years="5">5Y</button>
+            <button class="btn-seg" data-years="10">10Y</button>
+            <button class="btn-seg active" data-years="20">20Y</button>
+            <button class="btn-seg" data-years="35">35Y</button>
+            <button class="btn-seg" data-years="0">All (1986–Present)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="control-bar">
+            <div class="btn-group" id="timeline-mode-btns" role="group" aria-label="Timeline series overlay">
+              <button class="btn-seg active" data-mode="composite">Forecast + Composite</button>
+              <button class="btn-seg" data-mode="pillars">6-Pillar Breakdown</button>
+            </div>
+            <div class="meta-label">Drag bottom slider or scroll to zoom</div>
+          </div>
+          <div id="chart-timeline" class="chart-main"></div>
+          <div class="downturn-strip" id="downturn-legend"></div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: 6-PILLAR DEEP DIVE EXPLORER -->
+      <section class="section" id="pillars-section">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Six-Pillar Leading Indicator Explorer</h2>
+            <p class="section-subtitle">
+              Underlying Tier-1 (FRED / BIS / OECD) and Tier-2 (PBOC / NBS / Caixin / ChinaBond) indicators driving the forecast.
+            </p>
+          </div>
+          <div class="btn-group" id="pillar-range-btns" role="group" aria-label="Indicator chart range">
+            <button class="btn-seg" data-years="5">5Y</button>
+            <button class="btn-seg active" data-years="15">15Y</button>
+            <button class="btn-seg" data-years="25">25Y</button>
+            <button class="btn-seg" data-years="0">Max</button>
+          </div>
+        </div>
+
+        <div class="control-bar">
+          <div class="btn-group" id="pillar-filter-tabs" role="tablist" aria-label="Filter by macro pillar">
+            <button class="btn-seg active" data-pillar="all" role="tab">All Pillars</button>
+            <button class="btn-seg" data-pillar="credit" role="tab">Credit &amp; Liquidity</button>
+            <button class="btn-seg" data-pillar="property" role="tab">Property Sector</button>
+            <button class="btn-seg" data-pillar="activity" role="tab">Business Activity</button>
+            <button class="btn-seg" data-pillar="deflation" role="tab">Deflation &amp; Prices</button>
+            <button class="btn-seg" data-pillar="trade_fx" role="tab">Trade &amp; FX</button>
+            <button class="btn-seg" data-pillar="markets" role="tab">Sentiment &amp; Markets</button>
+          </div>
+        </div>
+
+        <div class="chart-card-grid" id="indicator-grid"></div>
+      </section>
+
+      <!-- SECTION 4: 50-YEAR STRUCTURAL VIEW (1976-2026) -->
+      <section class="section" id="structural-50y">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">50-Year Structural Macro Perspective (1976–Present)</h2>
+            <p class="section-subtitle">
+              Half a century of China’s growth regimes, deflationary cycles, leverage expansion, and external rebalancing (World Bank WDI &amp; BIS).
+            </p>
+          </div>
+        </div>
+
+        <div class="chart-card-grid">
+          <article class="chart-card">
+            <div class="chart-card-head">
+              <div>
+                <h3 class="chart-card-title">Real GDP Growth vs. GDP Deflator (50 Years)</h3>
+                <p class="chart-card-sub">When GDP deflator turns negative, nominal GDP grows slower than real GDP</p>
+              </div>
+              <div class="chart-latest" id="latest-50y-gdp"></div>
+            </div>
+            <div id="chart-50y-gdp" class="chart-box-tall"></div>
+            <div class="chart-foot">
+              <span>Source: World Bank WDI (NY.GDP.MKTP.KD.ZG, NY.GDP.DEFL.KD.ZG)</span>
+              <span>Annual · 1976–Present</span>
+            </div>
+          </article>
+
+          <article class="chart-card">
+            <div class="chart-card-head">
+              <div>
+                <h3 class="chart-card-title">50-Year Macro Stress Index &amp; Economy Scale ($T)</h3>
+                <p class="chart-card-sub">Every major slowdown since Reform &amp; Opening-Up (1978)</p>
+              </div>
+              <div class="chart-latest" id="latest-50y-scale"></div>
+            </div>
+            <div id="chart-50y-stress" class="chart-box-tall"></div>
+            <div class="chart-foot">
+              <span>Source: Composite Model (1990+) &amp; World Bank Stress Proxy (1976–89)</span>
+              <span>Annual · 1976–Present</span>
+            </div>
+          </article>
+
+          <article class="chart-card" style="grid-column: 1 / -1;">
+            <div class="chart-card-head">
+              <div>
+                <h3 class="chart-card-title">Structural Balance Sheet &amp; External Imbalances (1976–Present)</h3>
+                <p class="chart-card-sub">Broad money leverage (M2/GDP), fixed investment share, trade openness, and net FDI inflows</p>
+              </div>
+              <div class="btn-group" id="structural-metric-btns">
+                <button class="btn-seg active" data-metric="broad_money_gdp">Broad Money M2 (% GDP)</button>
+                <button class="btn-seg" data-metric="investment_gdp">Investment (% GDP)</button>
+                <button class="btn-seg" data-metric="trade_gdp">Total Trade (% GDP)</button>
+                <button class="btn-seg" data-metric="fdi_gdp">Net FDI (% GDP)</button>
+              </div>
+            </div>
+            <div id="chart-50y-structural" class="chart-box-tall"></div>
+            <div class="chart-foot">
+              <span>Source: World Bank WDI (FM.LBL.BMNY.GD.ZS, NE.GDI.TOTL.ZS, NE.TRD.GNFS.ZS, BX.KLT.DINV.WD.GD.ZS)</span>
+              <span>50-Year Horizon</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- SECTION 5: INTERACTIVE SCENARIO STRESS-TEST LAB -->
+      <section class="section" id="simulator-section">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Interactive Forecasting Stress-Test Lab</h2>
+            <p class="section-subtitle">
+              Shock any macro pillar (0 = boom, 50 = neutral, 100 = extreme stress) to recalculate 12-month growth-recession probability using the fitted logistic regression coefficients.
+            </p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="preset-row" id="scenario-presets">
+            <button class="btn-preset active" data-preset="baseline">Current Baseline</button>
+            <button class="btn-preset" data-preset="property_spiral">Property Contagion &amp; Deflation</button>
+            <button class="btn-preset" data-preset="tariff_shock">External Tariff / Export Shock</button>
+            <button class="btn-preset" data-preset="credit_stimulus">Bazooka Credit &amp; Fiscal Stimulus</button>
+          </div>
+
+          <div class="sim-grid">
+            <div class="slider-list" id="sim-sliders"></div>
+            <div>
+              <div class="sim-output-box">
+                <div>
+                  <div class="panel-eyebrow">Simulated 12M Probability</div>
+                  <div class="sim-prob-val" id="sim-prob-val">—</div>
+                </div>
+                <div style="text-align: right;">
+                  <span class="regime-badge" id="sim-regime-badge">—</span>
+                  <div class="delta-chip" id="sim-delta-baseline" style="margin-top: 0.45rem;">—</div>
+                </div>
+              </div>
+              <div id="chart-sim-contrib" class="chart-box"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 6: METHODOLOGY & DATA AUDIT -->
+      <section class="section" id="methodology-section">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Methodology &amp; Pipeline Freshness Audit</h2>
+            <p class="section-subtitle">
+              Transparent, reproducible weekly ETL pipeline built with Python and GitHub Actions.
+            </p>
+          </div>
+        </div>
+
+        <div class="method-grid">
+          <div class="method-block">
+            <h3>1. Six-Pillar Stress Scoring</h3>
+            <p>
+              Each leading indicator is normalized via a rolling 10-year Z-score blended with structural thresholds (e.g., PMI = 50, PPI = 0%, CLI = 100, Property YoY = 0%) and mapped through the normal CDF to a 0–100 scale. Pillar weights: Credit (25%), Property (25%), Activity (20%), Deflation (10%), Trade &amp; FX (10%), Markets &amp; Sentiment (10%).
+            </p>
+          </div>
+          <div class="method-block">
+            <h3>2. 12-Month Forecast Model</h3>
+            <p>
+              An L2-regularized logistic regression with economic monotonicity constraints is fitted on historical monthly pillar scores (1993–present) to predict the probability of a China growth recession or CLI contraction within the next 12 months, excluding the final 12 months during fitting to prevent right-censoring bias.
+            </p>
+          </div>
+          <div class="method-block">
+            <h3>3. Two-Tier Friday Automation</h3>
+            <p>
+              Every Friday at 14:00 UTC, GitHub Actions runs <code>scripts/update_dashboard.py</code>, pulling Tier-1 international feeds (FRED, World Bank) and Tier-2 China-native series (AkShare: PBOC, NBS, Caixin, ChinaBond) with per-series JSON cache fallback so overseas throttling never breaks publishing.
+            </p>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="audit-table">
+            <thead>
+              <tr>
+                <th>Indicator</th>
+                <th>Pillar</th>
+                <th>Tier</th>
+                <th>Source &amp; Series ID</th>
+                <th>Freq</th>
+                <th>Span</th>
+                <th>Latest</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>China Macroeconomic &amp; Recession Forecasting Dashboard · Open-source data pipeline (FRED, World Bank, BIS, OECD, PBOC, NBS, Caixin)</div>
+      <div>For research &amp; informational purposes only · Not financial advice</div>
+    </div>
+  </footer>
+</body>
+</html>
