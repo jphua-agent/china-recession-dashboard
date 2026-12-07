@@ -4,10 +4,12 @@
    ========================================================================== */
 
 :root {
+  color-scheme: light;
   --bg-canvas: #f6f3ec;
   --bg-surface: #ffffff;
   --bg-subtle: #efebe2;
   --bg-hover: #f3efe6;
+  --bg-nav: rgba(255, 255, 255, 0.94);
 
   --ink-primary: #14181f;
   --ink-secondary: #48505d;
@@ -27,6 +29,12 @@
   --accent-jade-soft: rgba(31, 110, 92, 0.11);
   --accent-bronze: #7a4924;
 
+  --gauge-track: #eae4d9;
+  --swatch-bg: rgba(184, 50, 39, 0.18);
+  --swatch-border: rgba(184, 50, 39, 0.45);
+  --preset-active-bg: #14181f;
+  --preset-active-ink: #ffffff;
+
   --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
   --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -35,6 +43,41 @@
   --radius-sm: 4px;
   --radius-md: 8px;
   --max-width: 1320px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #0f1216;
+  --bg-surface: #171b22;
+  --bg-subtle: #212731;
+  --bg-hover: #262e3a;
+  --bg-nav: rgba(23, 27, 34, 0.92);
+
+  --ink-primary: #eceae4;
+  --ink-secondary: #aeb6c2;
+  --ink-muted: #7f8999;
+
+  --border-hairline: #2a323f;
+  --border-strong: #3c4657;
+
+  /* High-contrast night-desk macroeconomic palette */
+  --accent-navy: #63a4de;
+  --accent-navy-soft: rgba(99, 164, 222, 0.16);
+  --accent-crimson: #e46055;
+  --accent-crimson-soft: rgba(228, 96, 85, 0.18);
+  --accent-amber: #e8a438;
+  --accent-amber-soft: rgba(232, 164, 56, 0.18);
+  --accent-jade: #3eb89c;
+  --accent-jade-soft: rgba(62, 184, 156, 0.17);
+  --accent-bronze: #cf8c52;
+
+  --gauge-track: #29313e;
+  --swatch-bg: rgba(228, 96, 85, 0.24);
+  --swatch-border: rgba(228, 96, 85, 0.6);
+  --preset-active-bg: #eceae4;
+  --preset-active-ink: #0f1216;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.25);
 }
 
 *,
@@ -55,6 +98,7 @@ body {
   font-family: var(--font-sans);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .mono {
@@ -144,7 +188,7 @@ body {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--bg-nav);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border-hairline);
 }
@@ -181,11 +225,65 @@ body {
   color: var(--ink-primary);
 }
 
+.subnav-right {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  white-space: nowrap;
+}
+
 .schedule-tag {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   color: var(--ink-muted);
   white-space: nowrap;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 0.32rem 0.65rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.theme-toggle:hover {
+  background: var(--bg-subtle);
+  border-color: var(--ink-primary);
+}
+
+.theme-toggle svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.theme-icon-sun {
+  display: none;
+}
+
+[data-theme="dark"] .theme-icon-sun {
+  display: block;
+}
+
+[data-theme="dark"] .theme-icon-moon {
+  display: none;
+}
+
+.gauge-track-arc {
+  stroke: var(--gauge-track);
+}
+
+.gauge-tick {
+  fill: var(--ink-muted);
 }
 
 /* ---------- Sections & Cards ---------- */
@@ -661,8 +759,8 @@ main {
   width: 10px;
   height: 10px;
   border-radius: 2px;
-  background: rgba(184, 50, 39, 0.18);
-  border: 1px solid rgba(184, 50, 39, 0.45);
+  background: var(--swatch-bg);
+  border: 1px solid var(--swatch-border);
 }
 
 /* ---------- Scenario Stress-Test Simulator ---------- */
@@ -699,9 +797,9 @@ main {
 }
 
 .btn-preset.active {
-  background: var(--ink-primary);
-  color: #ffffff;
-  border-color: var(--ink-primary);
+  background: var(--preset-active-bg);
+  color: var(--preset-active-ink);
+  border-color: var(--preset-active-bg);
 }
 
 .slider-list {

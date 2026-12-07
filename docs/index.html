@@ -15,6 +15,15 @@
     rel="stylesheet"
   />
   <link rel="stylesheet" href="styles.css" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("china-macro-theme");
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light");
+      } catch (e) {}
+    })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -61,7 +70,26 @@
         <a class="nav-link" href="#simulator-section">Scenario Lab</a>
         <a class="nav-link" href="#methodology-section">Methodology &amp; Audit</a>
       </div>
-      <div class="schedule-tag">Auto-updates Fridays 14:00 UTC</div>
+      <div class="subnav-right">
+        <div class="schedule-tag">Auto-updates Fridays 14:00 UTC</div>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark mode" aria-pressed="false">
+          <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <span id="theme-toggle-label">Dark</span>
+        </button>
+      </div>
     </div>
   </nav>
 
@@ -78,9 +106,9 @@
               <div class="gauge-wrap">
                 <svg class="gauge-svg" viewBox="0 0 280 165" role="img" aria-label="12-month growth recession probability gauge">
                   <path
+                    class="gauge-track-arc"
                     d="M 25 145 A 115 115 0 0 1 255 145"
                     fill="none"
-                    stroke="#EAE4D9"
                     stroke-width="18"
                     stroke-linecap="round"
                   />
@@ -94,9 +122,9 @@
                     stroke-dasharray="361.3"
                     stroke-dashoffset="361.3"
                   />
-                  <text x="20" y="162" font-family="IBM Plex Mono, monospace" font-size="10" fill="#6C7482">0%</text>
-                  <text x="131" y="20" font-family="IBM Plex Mono, monospace" font-size="10" fill="#6C7482">50%</text>
-                  <text x="234" y="162" font-family="IBM Plex Mono, monospace" font-size="10" fill="#6C7482">100%</text>
+                  <text class="gauge-tick" x="20" y="162" font-family="IBM Plex Mono, monospace" font-size="10">0%</text>
+                  <text class="gauge-tick" x="131" y="20" font-family="IBM Plex Mono, monospace" font-size="10">50%</text>
+                  <text class="gauge-tick" x="234" y="162" font-family="IBM Plex Mono, monospace" font-size="10">100%</text>
                 </svg>
                 <div class="gauge-readout">
                   <div class="gauge-number" id="headline-prob">—</div>

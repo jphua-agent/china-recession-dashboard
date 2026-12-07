@@ -1,48 +1,148 @@
 /* ==========================================================================
    China Macroeconomic & Recession Forecasting Dashboard — Interactive Logic
-   Apache ECharts 5 + Real-Time Logistic Scenario Stress-Test Engine
+   Apache ECharts 5 + Real-Time Logistic Scenario Stress-Test + Dark Mode
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const PALETTE = {
-    navy: "#1E3A5F",
-    crimson: "#B83227",
-    amber: "#C27814",
-    jade: "#1F6E5C",
-    bronze: "#7A4924",
-    slate: "#565E6B",
-    gridLine: "#EAE5DC",
-    axisText: "#6C7482",
-    recessionFill: "rgba(184, 50, 39, 0.10)",
-    pillarColors: {
-      credit: "#1E3A5F",
-      property: "#B83227",
-      activity: "#1F6E5C",
-      deflation: "#C27814",
-      trade_fx: "#7A4924",
-      markets: "#4D648D",
+  const THEME_STORAGE_KEY = "china-macro-theme";
+
+  const THEMES = {
+    light: {
+      navy: "#1E3A5F",
+      crimson: "#B83227",
+      amber: "#C27814",
+      jade: "#1F6E5C",
+      bronze: "#7A4924",
+      slate: "#565E6B",
+      inkPrimary: "#14181F",
+      legendText: "#48505D",
+      axisText: "#6C7482",
+      axisLine: "#C7BFB0",
+      gridLine: "#EAE5DC",
+      thresholdLine: "#8C8476",
+      tooltipBg: "#FFFFFF",
+      tooltipBorder: "#DFD9CD",
+      tooltipText: "#14181F",
+      recessionFill: "rgba(184, 50, 39, 0.10)",
+      recessionLabel: "#8F2A21",
+      probAreaTop: "rgba(184, 50, 39, 0.22)",
+      probAreaBot: "rgba(184, 50, 39, 0.01)",
+      zoomBorder: "#DFD9CD",
+      zoomFiller: "rgba(30, 58, 95, 0.12)",
+      gdpBar: "rgba(30, 58, 95, 0.74)",
+      pillarColors: {
+        credit: "#1E3A5F",
+        property: "#B83227",
+        activity: "#1F6E5C",
+        deflation: "#C27814",
+        trade_fx: "#7A4924",
+        markets: "#4D648D",
+      },
+      seriesMap: {},
+    },
+    dark: {
+      navy: "#63A4DE",
+      crimson: "#E46055",
+      amber: "#E8A438",
+      jade: "#3EB89C",
+      bronze: "#CF8C52",
+      slate: "#9AA4B4",
+      inkPrimary: "#ECEAE4",
+      legendText: "#AEB6C2",
+      axisText: "#8C96A6",
+      axisLine: "#3C4657",
+      gridLine: "#252C38",
+      thresholdLine: "#667185",
+      tooltipBg: "#1D232C",
+      tooltipBorder: "#353F50",
+      tooltipText: "#ECEAE4",
+      recessionFill: "rgba(228, 96, 85, 0.15)",
+      recessionLabel: "#F08C83",
+      probAreaTop: "rgba(228, 96, 85, 0.28)",
+      probAreaBot: "rgba(228, 96, 85, 0.02)",
+      zoomBorder: "#323B4A",
+      zoomFiller: "rgba(99, 164, 222, 0.18)",
+      gdpBar: "rgba(99, 164, 222, 0.72)",
+      pillarColors: {
+        credit: "#63A4DE",
+        property: "#E46055",
+        activity: "#3EB89C",
+        deflation: "#E8A438",
+        trade_fx: "#CF8C52",
+        markets: "#8EB8E5",
+      },
+      seriesMap: {
+        "#1E3A5F": "#63A4DE",
+        "#B83227": "#E46055",
+        "#C87D1A": "#E8A438",
+        "#C27814": "#E8A438",
+        "#1F6E5C": "#3EB89C",
+        "#7A4924": "#CF8C52",
+      },
     },
   };
 
+  let currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
   let DATA = null;
   let timelineChart = null;
+  let gdp50yChart = null;
+  let stress50yChart = null;
+  let structuralChart = null;
+  let simChart = null;
+  let indicatorCharts = [];
+
   let timelineYears = 20;
   let timelineMode = "composite";
   let activePillarFilter = "all";
   let pillarRangeYears = 15;
   let activeStructuralMetric = "broad_money_gdp";
-  let indicatorCharts = [];
-  let structuralChart = null;
-  let simChart = null;
+
+  function pal() {
+    return THEMES[currentTheme];
+  }
+
+  function mapSeriesColor(hex) {
+    if (!hex) return pal().navy;
+    const upper = hex.toUpperCase();
+    return pal().seriesMap[upper] || hex;
+  }
 
   const resizeCharts = () => {
-    [timelineChart, structuralChart, simChart, ...indicatorCharts].forEach((c) => {
+    [timelineChart, gdp50yChart, stress50yChart, structuralChart, simChart, ...indicatorCharts].forEach((c) => {
       if (c && !c.isDisposed()) c.resize();
     });
   };
   window.addEventListener("resize", () => requestAnimationFrame(resizeCharts));
+
+  function updateThemeToggleUI() {
+    const btn = document.getElementById("theme-toggle");
+    const label = document.getElementById("theme-toggle-label");
+    if (!btn || !label) return;
+    const isDark = currentTheme === "dark";
+    btn.setAttribute("aria-pressed", String(isDark));
+    btn.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+    label.textContent = isDark ? "Light" : "Dark";
+  }
+
+  function applyTheme(nextTheme, persist = true) {
+    currentTheme = nextTheme === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = currentTheme;
+    if (persist) {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, currentTheme);
+      } catch (e) {}
+    }
+    updateThemeToggleUI();
+    if (DATA) {
+      renderOverview();
+      renderTimeline();
+      renderIndicatorGrid();
+      render50YearCharts();
+      recomputeSimulation();
+    }
+  }
 
   function formatDelta(val, suffix = "", invertGood = false) {
     if (val === null || val === undefined || Number.isNaN(val)) return { text: "—", cls: "" };
@@ -60,10 +160,11 @@
   }
 
   function stressColor(score) {
-    if (score >= 68) return PALETTE.crimson;
-    if (score >= 55) return PALETTE.amber;
-    if (score >= 42) return PALETTE.navy;
-    return PALETTE.jade;
+    const P = pal();
+    if (score >= 68) return P.crimson;
+    if (score >= 55) return P.amber;
+    if (score >= 42) return P.navy;
+    return P.jade;
   }
 
   function classifyRegime(prob) {
@@ -80,8 +181,20 @@
     return d.toISOString().slice(0, 16).replace("T", " ") + " UTC";
   }
 
+  function tooltipStyle(fontSize = 11) {
+    const P = pal();
+    return {
+      trigger: "axis",
+      backgroundColor: P.tooltipBg,
+      borderColor: P.tooltipBorder,
+      borderWidth: 1,
+      textStyle: { color: P.tooltipText, fontFamily: "IBM Plex Mono, monospace", fontSize },
+    };
+  }
+
   function buildDownturnMarkAreas(datesArray, isAnnual = false, showLabel = true) {
     if (!DATA || !DATA.historical_downturns || !datesArray.length) return [];
+    const P = pal();
     const minD = datesArray[0];
     const maxD = datesArray[datesArray.length - 1];
     const areas = [];
@@ -95,12 +208,12 @@
       areas.push([
         {
           xAxis: clampedStart,
-          itemStyle: { color: PALETTE.recessionFill },
+          itemStyle: { color: P.recessionFill },
           label: {
             show: showLabel,
             position: "insideTop",
             formatter: ep.short,
-            color: "#8F2A21",
+            color: P.recessionLabel,
             fontSize: 10,
             fontFamily: "IBM Plex Mono, monospace",
             distance: 4,
@@ -124,13 +237,14 @@
   }
 
   function renderOverview() {
+    const P = pal();
     const h = DATA.headline;
     const prob = h.recession_prob_12m;
     const arcLen = 361.3;
     const arcEl = document.getElementById("gauge-arc");
     const offset = arcLen * (1 - Math.max(0, Math.min(100, prob)) / 100);
-    arcEl.style.transition = "stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease";
-    arcEl.style.stroke = prob >= 65 ? PALETTE.crimson : prob >= 45 ? PALETTE.amber : prob >= 25 ? PALETTE.navy : PALETTE.jade;
+    arcEl.style.transition = "stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease";
+    arcEl.style.stroke = prob >= 65 ? P.crimson : prob >= 45 ? P.amber : prob >= 25 ? P.navy : P.jade;
     requestAnimationFrame(() => {
       arcEl.style.strokeDashoffset = offset.toFixed(1);
     });
@@ -192,10 +306,7 @@
     const kpis = [
       {
         label: "Real GDP / Deflator (Latest Yr)",
-        val:
-          h.latest_real_gdp_pct !== null
-            ? `${h.latest_real_gdp_pct.toFixed(2)}%`
-            : "—",
+        val: h.latest_real_gdp_pct !== null ? `${h.latest_real_gdp_pct.toFixed(2)}%` : "—",
         sub:
           h.latest_gdp_deflator_pct !== null
             ? `GDP Deflator: ${h.latest_gdp_deflator_pct >= 0 ? "+" : ""}${h.latest_gdp_deflator_pct.toFixed(2)}%`
@@ -260,6 +371,7 @@
   }
 
   function renderTimeline() {
+    const P = pal();
     const el = document.getElementById("chart-timeline");
     if (!timelineChart) {
       timelineChart = echarts.init(el);
@@ -272,7 +384,7 @@
       ...tl.pillar_scores,
     };
     const { dates, arrays } = sliceByYears(tl.dates, allArrays, timelineYears);
-    const markAreas = buildDownturnMarkAreas(dates, false);
+    const markAreas = buildDownturnMarkAreas(dates, false, true);
 
     let series = [];
     if (timelineMode === "composite") {
@@ -283,25 +395,25 @@
           data: arrays.prob,
           smooth: 0.2,
           showSymbol: false,
-          lineStyle: { width: 2.6, color: PALETTE.crimson },
-          itemStyle: { color: PALETTE.crimson },
+          lineStyle: { width: 2.6, color: P.crimson },
+          itemStyle: { color: P.crimson },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: "rgba(184, 50, 39, 0.22)" },
-              { offset: 1, color: "rgba(184, 50, 39, 0.01)" },
+              { offset: 0, color: P.probAreaTop },
+              { offset: 1, color: P.probAreaBot },
             ]),
           },
           markArea: { silent: true, data: markAreas },
           markLine: {
             silent: true,
             symbol: "none",
-            lineStyle: { type: "dashed", color: "#9A8F80", width: 1 },
+            lineStyle: { type: "dashed", color: P.thresholdLine, width: 1 },
             label: {
               formatter: "50% Alert Line",
               position: "insideEndTop",
               fontFamily: "IBM Plex Mono, monospace",
               fontSize: 10,
-              color: "#6C7482",
+              color: P.axisText,
             },
             data: [{ yAxis: 50 }],
           },
@@ -312,8 +424,8 @@
           data: arrays.composite,
           smooth: 0.2,
           showSymbol: false,
-          lineStyle: { width: 2.1, color: PALETTE.navy },
-          itemStyle: { color: PALETTE.navy },
+          lineStyle: { width: 2.1, color: P.navy },
+          itemStyle: { color: P.navy },
         },
       ];
     } else {
@@ -323,41 +435,35 @@
         data: arrays[p.id],
         smooth: 0.2,
         showSymbol: false,
-        lineStyle: { width: 1.9, color: PALETTE.pillarColors[p.id] },
-        itemStyle: { color: PALETTE.pillarColors[p.id] },
+        lineStyle: { width: 1.9, color: P.pillarColors[p.id] },
+        itemStyle: { color: P.pillarColors[p.id] },
         markArea: idx === 0 ? { silent: true, data: markAreas } : undefined,
       }));
     }
 
     timelineChart.setOption(
       {
-        animationDuration: 450,
-        tooltip: {
-          trigger: "axis",
-          backgroundColor: "#FFFFFF",
-          borderColor: "#DFD9CD",
-          borderWidth: 1,
-          textStyle: { color: "#14181F", fontFamily: "IBM Plex Mono, monospace", fontSize: 12 },
-        },
+        animationDuration: 350,
+        tooltip: tooltipStyle(12),
         legend: {
           top: 0,
           left: 0,
-          textStyle: { fontFamily: "IBM Plex Sans, sans-serif", fontSize: 12, color: "#48505D" },
+          textStyle: { fontFamily: "IBM Plex Sans, sans-serif", fontSize: 12, color: P.legendText },
         },
         grid: { left: 46, right: 20, top: 40, bottom: 62 },
         xAxis: {
           type: "category",
           data: dates,
-          axisLine: { lineStyle: { color: "#C7BFB0" } },
-          axisLabel: { color: PALETTE.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
+          axisLine: { lineStyle: { color: P.axisLine } },
+          axisLabel: { color: P.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
         },
         yAxis: {
           type: "value",
           min: 0,
           max: 100,
-          splitLine: { lineStyle: { color: PALETTE.gridLine } },
+          splitLine: { lineStyle: { color: P.gridLine } },
           axisLabel: {
-            color: PALETTE.axisText,
+            color: P.axisText,
             fontFamily: "IBM Plex Mono, monospace",
             fontSize: 11,
             formatter: "{value}",
@@ -369,10 +475,10 @@
             type: "slider",
             height: 22,
             bottom: 8,
-            borderColor: "#DFD9CD",
-            fillerColor: "rgba(30, 58, 95, 0.12)",
-            handleStyle: { color: PALETTE.navy },
-            textStyle: { fontFamily: "IBM Plex Mono, monospace", fontSize: 10 },
+            borderColor: P.zoomBorder,
+            fillerColor: P.zoomFiller,
+            handleStyle: { color: P.navy },
+            textStyle: { fontFamily: "IBM Plex Mono, monospace", fontSize: 10, color: P.axisText },
           },
         ],
         series,
@@ -380,7 +486,6 @@
       true
     );
 
-    // Downturn regime legend
     const leg = document.getElementById("downturn-legend");
     leg.innerHTML = DATA.historical_downturns
       .map(
@@ -393,6 +498,7 @@
   /* ---------- Render 6-Pillar Indicator Explorer ---------- */
 
   function renderIndicatorGrid() {
+    const P = pal();
     indicatorCharts.forEach((c) => {
       if (c && !c.isDisposed()) c.dispose();
     });
@@ -437,7 +543,6 @@
       `;
       grid.appendChild(card);
 
-      // Union & sort dates across series in this card
       const dateSet = new Set();
       cfg.series.forEach((s) => s.data.forEach((pt) => dateSet.add(pt[0])));
       let allDates = Array.from(dateSet).sort();
@@ -456,15 +561,16 @@
         const aligned = allDates.map((d) => (map.has(d) ? map.get(d) : null));
         const isArea = s.type === "area";
         const isBar = s.type === "bar";
+        const color = mapSeriesColor(s.color);
         const obj = {
           name: s.name,
           type: isBar ? "bar" : "line",
           data: aligned,
           showSymbol: false,
           smooth: 0.15,
-          itemStyle: { color: s.color },
-          lineStyle: isBar ? undefined : { width: 2, color: s.color },
-          areaStyle: isArea ? { color: s.color, opacity: 0.14 } : undefined,
+          itemStyle: { color },
+          lineStyle: isBar ? undefined : { width: 2, color },
+          areaStyle: isArea ? { color, opacity: currentTheme === "dark" ? 0.2 : 0.14 } : undefined,
         };
         if (sIdx === 0) {
           obj.markArea = { silent: true, data: markAreas };
@@ -472,7 +578,7 @@
             obj.markLine = {
               silent: true,
               symbol: "none",
-              lineStyle: { type: "dashed", color: "#8C8476", width: 1 },
+              lineStyle: { type: "dashed", color: P.thresholdLine, width: 1 },
               label: { show: false },
               data: [{ yAxis: cfg.threshold }],
             };
@@ -483,33 +589,27 @@
 
       const chart = echarts.init(document.getElementById(chartId));
       chart.setOption({
-        animationDuration: 350,
-        tooltip: {
-          trigger: "axis",
-          backgroundColor: "#FFFFFF",
-          borderColor: "#DFD9CD",
-          borderWidth: 1,
-          textStyle: { color: "#14181F", fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
-        },
+        animationDuration: 300,
+        tooltip: tooltipStyle(11),
         legend: {
           show: cfg.series.length > 1,
           top: 0,
           left: 0,
           itemWidth: 14,
-          textStyle: { fontFamily: "IBM Plex Sans, sans-serif", fontSize: 11, color: "#48505D" },
+          textStyle: { fontFamily: "IBM Plex Sans, sans-serif", fontSize: 11, color: P.legendText },
         },
         grid: { left: 48, right: 14, top: cfg.series.length > 1 ? 30 : 14, bottom: 26 },
         xAxis: {
           type: "category",
           data: allDates,
-          axisLine: { lineStyle: { color: "#C7BFB0" } },
-          axisLabel: { color: PALETTE.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 10 },
+          axisLine: { lineStyle: { color: P.axisLine } },
+          axisLabel: { color: P.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 10 },
         },
         yAxis: {
           type: "value",
           scale: true,
-          splitLine: { lineStyle: { color: PALETTE.gridLine } },
-          axisLabel: { color: PALETTE.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 10 },
+          splitLine: { lineStyle: { color: P.gridLine } },
+          axisLabel: { color: P.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 10 },
         },
         series: eSeries,
       });
@@ -520,11 +620,11 @@
   /* ---------- Render 50-Year Structural Charts (1976-2026) ---------- */
 
   function render50YearCharts() {
+    const P = pal();
     const s = DATA.structural_50y;
     const years = s.years.map(String);
-    const annualAreas = buildDownturnMarkAreas(years, true);
+    const annualAreas = buildDownturnMarkAreas(years, true, true);
 
-    // Latest callouts
     const lastGdpIdx = s.real_gdp_growth.map((v, i) => (v !== null ? i : -1)).filter((i) => i >= 0).pop();
     if (lastGdpIdx !== undefined) {
       document.getElementById("latest-50y-gdp").innerHTML = `
@@ -540,143 +640,142 @@
       `;
     }
 
-    // Chart A: Real GDP Growth vs GDP Deflator
-    const cGdp = echarts.init(document.getElementById("chart-50y-gdp"));
-    cGdp.setOption({
-      animationDuration: 400,
-      tooltip: {
-        trigger: "axis",
-        backgroundColor: "#FFFFFF",
-        borderColor: "#DFD9CD",
-        textStyle: { color: "#14181F", fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
-      },
-      legend: {
-        top: 0,
-        left: 0,
-        textStyle: { fontFamily: "IBM Plex Sans, sans-serif", fontSize: 11, color: "#48505D" },
-      },
-      grid: { left: 46, right: 16, top: 34, bottom: 28 },
-      xAxis: {
-        type: "category",
-        data: years,
-        axisLabel: { color: PALETTE.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 10 },
-      },
-      yAxis: {
-        type: "value",
-        splitLine: { lineStyle: { color: PALETTE.gridLine } },
-        axisLabel: {
-          color: PALETTE.axisText,
-          fontFamily: "IBM Plex Mono, monospace",
-          fontSize: 10,
-          formatter: "{value}%",
+    if (!gdp50yChart) {
+      gdp50yChart = echarts.init(document.getElementById("chart-50y-gdp"));
+    }
+    gdp50yChart.setOption(
+      {
+        animationDuration: 350,
+        tooltip: tooltipStyle(11),
+        legend: {
+          top: 0,
+          left: 0,
+          textStyle: { fontFamily: "IBM Plex Sans, sans-serif", fontSize: 11, color: P.legendText },
         },
-      },
-      series: [
-        {
-          name: "Real GDP Growth (%)",
-          type: "bar",
-          data: s.real_gdp_growth,
-          itemStyle: { color: "rgba(30, 58, 95, 0.72)", borderRadius: [2, 2, 0, 0] },
-          markArea: { silent: true, data: annualAreas },
+        grid: { left: 46, right: 16, top: 34, bottom: 28 },
+        xAxis: {
+          type: "category",
+          data: years,
+          axisLine: { lineStyle: { color: P.axisLine } },
+          axisLabel: { color: P.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 10 },
         },
-        {
-          name: "GDP Deflator (%)",
-          type: "line",
-          data: s.gdp_deflator,
-          smooth: 0.2,
-          showSymbol: false,
-          lineStyle: { width: 2.3, color: PALETTE.crimson },
-          itemStyle: { color: PALETTE.crimson },
-          markLine: {
-            silent: true,
-            symbol: "none",
-            lineStyle: { type: "dashed", color: "#8C8476" },
-            label: { show: false },
-            data: [{ yAxis: 0 }],
-          },
-        },
-      ],
-    });
-    indicatorCharts.push(cGdp);
-
-    // Chart B: 50-Year Annual Stress Index + Nominal GDP ($T)
-    const cStress = echarts.init(document.getElementById("chart-50y-stress"));
-    cStress.setOption({
-      animationDuration: 400,
-      tooltip: {
-        trigger: "axis",
-        backgroundColor: "#FFFFFF",
-        borderColor: "#DFD9CD",
-        textStyle: { color: "#14181F", fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
-      },
-      legend: {
-        top: 0,
-        left: 0,
-        textStyle: { fontFamily: "IBM Plex Sans, sans-serif", fontSize: 11, color: "#48505D" },
-      },
-      grid: { left: 46, right: 48, top: 34, bottom: 28 },
-      xAxis: {
-        type: "category",
-        data: years,
-        axisLabel: { color: PALETTE.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 10 },
-      },
-      yAxis: [
-        {
+        yAxis: {
           type: "value",
-          min: 0,
-          max: 100,
-          splitLine: { lineStyle: { color: PALETTE.gridLine } },
-          axisLabel: { color: PALETTE.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 10 },
-        },
-        {
-          type: "value",
-          splitLine: { show: false },
+          splitLine: { lineStyle: { color: P.gridLine } },
           axisLabel: {
-            color: PALETTE.axisText,
+            color: P.axisText,
             fontFamily: "IBM Plex Mono, monospace",
             fontSize: 10,
-            formatter: "${value}T",
+            formatter: "{value}%",
           },
         },
-      ],
-      series: [
-        {
-          name: "50Y Macro Stress Index",
-          type: "line",
-          yAxisIndex: 0,
-          data: s.annual_stress_index,
-          smooth: 0.25,
-          showSymbol: false,
-          lineStyle: { width: 2.4, color: PALETTE.crimson },
-          itemStyle: { color: PALETTE.crimson },
-          markArea: { silent: true, data: annualAreas },
+        series: [
+          {
+            name: "Real GDP Growth (%)",
+            type: "bar",
+            data: s.real_gdp_growth,
+            itemStyle: { color: P.gdpBar, borderRadius: [2, 2, 0, 0] },
+            markArea: { silent: true, data: annualAreas },
+          },
+          {
+            name: "GDP Deflator (%)",
+            type: "line",
+            data: s.gdp_deflator,
+            smooth: 0.2,
+            showSymbol: false,
+            lineStyle: { width: 2.3, color: P.crimson },
+            itemStyle: { color: P.crimson },
+            markLine: {
+              silent: true,
+              symbol: "none",
+              lineStyle: { type: "dashed", color: P.thresholdLine },
+              label: { show: false },
+              data: [{ yAxis: 0 }],
+            },
+          },
+        ],
+      },
+      true
+    );
+
+    if (!stress50yChart) {
+      stress50yChart = echarts.init(document.getElementById("chart-50y-stress"));
+    }
+    stress50yChart.setOption(
+      {
+        animationDuration: 350,
+        tooltip: tooltipStyle(11),
+        legend: {
+          top: 0,
+          left: 0,
+          textStyle: { fontFamily: "IBM Plex Sans, sans-serif", fontSize: 11, color: P.legendText },
         },
-        {
-          name: "Nominal GDP (USD T)",
-          type: "line",
-          yAxisIndex: 1,
-          data: s.nominal_gdp_usd_t,
-          smooth: 0.2,
-          showSymbol: false,
-          lineStyle: { width: 2, color: PALETTE.jade },
-          itemStyle: { color: PALETTE.jade },
-          areaStyle: { color: PALETTE.jade, opacity: 0.08 },
+        grid: { left: 46, right: 48, top: 34, bottom: 28 },
+        xAxis: {
+          type: "category",
+          data: years,
+          axisLine: { lineStyle: { color: P.axisLine } },
+          axisLabel: { color: P.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 10 },
         },
-      ],
-    });
-    indicatorCharts.push(cStress);
+        yAxis: [
+          {
+            type: "value",
+            min: 0,
+            max: 100,
+            splitLine: { lineStyle: { color: P.gridLine } },
+            axisLabel: { color: P.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 10 },
+          },
+          {
+            type: "value",
+            splitLine: { show: false },
+            axisLabel: {
+              color: P.axisText,
+              fontFamily: "IBM Plex Mono, monospace",
+              fontSize: 10,
+              formatter: "${value}T",
+            },
+          },
+        ],
+        series: [
+          {
+            name: "50Y Macro Stress Index",
+            type: "line",
+            yAxisIndex: 0,
+            data: s.annual_stress_index,
+            smooth: 0.25,
+            showSymbol: false,
+            lineStyle: { width: 2.4, color: P.crimson },
+            itemStyle: { color: P.crimson },
+            markArea: { silent: true, data: annualAreas },
+          },
+          {
+            name: "Nominal GDP (USD T)",
+            type: "line",
+            yAxisIndex: 1,
+            data: s.nominal_gdp_usd_t,
+            smooth: 0.2,
+            showSymbol: false,
+            lineStyle: { width: 2, color: P.jade },
+            itemStyle: { color: P.jade },
+            areaStyle: { color: P.jade, opacity: currentTheme === "dark" ? 0.14 : 0.08 },
+          },
+        ],
+      },
+      true
+    );
 
     renderStructuralToggleChart();
   }
 
   function renderStructuralToggleChart() {
+    const P = pal();
     const s = DATA.structural_50y;
     const years = s.years.map(String);
     const metaMap = {
-      broad_money_gdp: { name: "Broad Money M2 (% of GDP)", color: PALETTE.navy },
-      investment_gdp: { name: "Gross Capital Formation / Investment (% of GDP)", color: PALETTE.bronze },
-      trade_gdp: { name: "Total Merchandise & Services Trade (% of GDP)", color: PALETTE.jade },
-      fdi_gdp: { name: "Net Foreign Direct Investment Inflows (% of GDP)", color: PALETTE.crimson },
+      broad_money_gdp: { name: "Broad Money M2 (% of GDP)", color: P.navy },
+      investment_gdp: { name: "Gross Capital Formation / Investment (% of GDP)", color: P.bronze },
+      trade_gdp: { name: "Total Merchandise & Services Trade (% of GDP)", color: P.jade },
+      fdi_gdp: { name: "Net Foreign Direct Investment Inflows (% of GDP)", color: P.crimson },
     };
     const m = metaMap[activeStructuralMetric];
     const el = document.getElementById("chart-50y-structural");
@@ -685,25 +784,21 @@
     }
     structuralChart.setOption(
       {
-        animationDuration: 350,
-        tooltip: {
-          trigger: "axis",
-          backgroundColor: "#FFFFFF",
-          borderColor: "#DFD9CD",
-          textStyle: { color: "#14181F", fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
-        },
+        animationDuration: 300,
+        tooltip: tooltipStyle(11),
         grid: { left: 52, right: 20, top: 18, bottom: 28 },
         xAxis: {
           type: "category",
           data: years,
-          axisLabel: { color: PALETTE.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
+          axisLine: { lineStyle: { color: P.axisLine } },
+          axisLabel: { color: P.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
         },
         yAxis: {
           type: "value",
           scale: true,
-          splitLine: { lineStyle: { color: PALETTE.gridLine } },
+          splitLine: { lineStyle: { color: P.gridLine } },
           axisLabel: {
-            color: PALETTE.axisText,
+            color: P.axisText,
             fontFamily: "IBM Plex Mono, monospace",
             fontSize: 11,
             formatter: "{value}%",
@@ -718,8 +813,8 @@
             showSymbol: false,
             lineStyle: { width: 2.5, color: m.color },
             itemStyle: { color: m.color },
-            areaStyle: { color: m.color, opacity: 0.11 },
-            markArea: { silent: true, data: buildDownturnMarkAreas(years, true) },
+            areaStyle: { color: m.color, opacity: currentTheme === "dark" ? 0.18 : 0.11 },
+            markArea: { silent: true, data: buildDownturnMarkAreas(years, true, true) },
           },
         ],
       },
@@ -794,6 +889,7 @@
   }
 
   function recomputeSimulation() {
+    const P = pal();
     const coeffs = DATA.model.coefficients;
     let logit = coeffs.intercept;
     const contribs = [];
@@ -830,22 +926,21 @@
       {
         animationDuration: 220,
         tooltip: {
-          trigger: "axis",
+          ...tooltipStyle(11),
           axisPointer: { type: "shadow" },
-          backgroundColor: "#FFFFFF",
-          borderColor: "#DFD9CD",
-          textStyle: { color: "#14181F", fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
         },
         grid: { left: 74, right: 20, top: 14, bottom: 26 },
         xAxis: {
           type: "value",
-          splitLine: { lineStyle: { color: PALETTE.gridLine } },
-          axisLabel: { color: PALETTE.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 10 },
+          splitLine: { lineStyle: { color: P.gridLine } },
+          axisLine: { lineStyle: { color: P.axisLine } },
+          axisLabel: { color: P.axisText, fontFamily: "IBM Plex Mono, monospace", fontSize: 10 },
         },
         yAxis: {
           type: "category",
           data: contribs.map((c) => c.name),
-          axisLabel: { color: "#14181F", fontFamily: "IBM Plex Sans, sans-serif", fontSize: 11 },
+          axisLine: { lineStyle: { color: P.axisLine } },
+          axisLabel: { color: P.inkPrimary, fontFamily: "IBM Plex Sans, sans-serif", fontSize: 11 },
         },
         series: [
           {
@@ -854,7 +949,7 @@
             data: contribs.map((c) => ({
               value: c.value,
               itemStyle: {
-                color: c.value >= 0 ? PALETTE.crimson : PALETTE.jade,
+                color: c.value >= 0 ? P.crimson : P.jade,
                 borderRadius: c.value >= 0 ? [0, 3, 3, 0] : [3, 0, 0, 3],
               },
             })),
@@ -876,7 +971,7 @@
         <td><strong>${row.name}</strong></td>
         <td class="mono">${row.pillar}</td>
         <td class="mono">${row.tier}</td>
-        <td>${row.source} <span class="mono" style="color:#6C7482;">(${row.series_id})</span></td>
+        <td>${row.source} <span class="mono" style="color:var(--ink-muted);">(${row.series_id})</span></td>
         <td class="mono">${row.freq}</td>
         <td class="mono">${row.start_date || "—"} → ${row.end_date || "—"}</td>
         <td class="mono">${row.latest_value !== null ? row.latest_value : "—"} ${row.unit}</td>
@@ -895,6 +990,14 @@
   }
 
   function wireControls() {
+    const themeBtn = document.getElementById("theme-toggle");
+    if (themeBtn) {
+      themeBtn.addEventListener("click", () => {
+        applyTheme(currentTheme === "dark" ? "light" : "dark", true);
+      });
+    }
+    updateThemeToggleUI();
+
     document.querySelectorAll("#timeline-range-btns .btn-seg").forEach((btn) => {
       btn.addEventListener("click", () => {
         timelineYears = parseInt(btn.dataset.years, 10);
@@ -935,7 +1038,6 @@
       });
     });
 
-    // Active section highlight in sticky nav
     const navLinks = Array.from(document.querySelectorAll(".nav-link"));
     const sections = navLinks.map((a) => document.querySelector(a.getAttribute("href"))).filter(Boolean);
     const observer = new IntersectionObserver(
@@ -954,6 +1056,7 @@
   /* ---------- Boot ---------- */
 
   async function boot() {
+    updateThemeToggleUI();
     try {
       const resp = await fetch("data/dashboard_data.json", { cache: "no-store" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
