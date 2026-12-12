@@ -167,29 +167,38 @@ def fetch_world_bank(cache_dir: Path) -> tuple[dict[str, dict[int, float]], list
             f"?format=json&per_page=100&date={START_YEAR}:{current_year}"
         )
         year_map: dict[int, float] = {}
-        try:
-            resp = requests.get(url, timeout=15)
-            resp.raise_for_status()
-            payload = resp.json()
-            rows = payload[1] if isinstance(payload, list) and len(payload) > 1 and payload[1] else []
-            for row in rows:
-                if row.get("value") is not None:
-                    year_map[int(row["date"])] = round(float(row["value"]) * scale, 4)
-            s = pd.Series(
-                [year_map[y] for y in sorted(year_map)],
-                index=pd.to_datetime([f"{y}-01-01" for y in sorted(year_map)]),
-            )
-            _save_cache(cache_dir, f"wb_{key}", {key: s}, {"source_id": code})
-        except Exception as exc:
+        last_exc: Exception | None = None
+        for attempt in range(3):
+            try:
+                resp = requests.get(url, timeout=25)
+                resp.raise_for_status()
+                payload = resp.json()
+                rows = payload[1] if isinstance(payload, list) and len(payload) > 1 and payload[1] else []
+                for row in rows:
+                    if row.get("value") is not None:
+                        year_map[int(row["date"])] = round(float(row["value"]) * scale, 4)
+                s = pd.Series(
+                    [year_map[y] for y in sorted(year_map)],
+                    index=pd.to_datetime([f"{y}-01-01" for y in sorted(year_map)]),
+                )
+                _save_cache(cache_dir, f"wb_{key}", {key: s}, {"source_id": code})
+                last_exc = None
+                break
+            except Exception as exc:
+                last_exc = exc
+                if attempt + 1 < 3:
+                    time.sleep(2.0 * (attempt + 1))
+
+        if last_exc is not None:
             cached = _load_cache(cache_dir, f"wb_{key}")
             if cached and key in cached[0] and len(cached[0][key]) > 0:
                 s = cached[0][key]
                 year_map = {idx.year: round(float(v), 4) for idx, v in s.items()}
                 status = "cached"
-                note = f"Fallback to cached snapshot ({exc})"
+                note = f"Fallback to cached snapshot ({last_exc})"
             else:
                 status = "unavailable"
-                note = str(exc)
+                note = str(last_exc)
 
         results[key] = year_map
         years = sorted(year_map.keys())
